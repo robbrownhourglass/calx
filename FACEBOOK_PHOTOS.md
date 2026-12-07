@@ -1,13 +1,15 @@
 # Missing images that came from Facebook
 
 85 of the missing images were downloaded from Facebook. The middle number in each filename is the photo's Facebook ID,
-so each link below should open the exact original photo (log in to Facebook first). Download the photo and save it
-over the placeholder at the path shown, under `docs/`, keeping the exact filename.
+so each link below should open the exact original photo (log in to Facebook first). Download the photo, save it
+at the path shown under `archive/images/` with the exact filename, and run `python3 tools/build.py`: the
+element it belongs to comes back on the page (see IMAGE_AUDIT.md for what was removed while it was missing).
+Some of these may since have been filled with stand-ins or recovered; MISSING_IMAGES.md is the current list.
 
 Faster, if the owners are admins of the Calx Facebook Page: Meta's "Download your information" export for the Page
 includes all of its photos in one go.
 
-| Used on | Facebook photo | Save as (under `docs/`) |
+| Used on | Facebook photo | Save as (under `archive/images/`) |
 |---|---|---|
 | /about-us | [open](https://www.facebook.com/photo/?fbid=966859734183775) | `wp-content/uploads/2022/03/266719206_966859734183775_7929815594395728606_n.jpg` |
 | /french-drains | [open](https://www.facebook.com/photo/?fbid=954408055428943) | `wp-content/uploads/2022/03/258610108_954408055428943_7775606928800450040_n.jpg` |

@@ -1,12 +1,15 @@
 # Images not recovered from the Wayback Machine
 
-165 images used by the site were never captured. Each one currently shows a grey
-"Image not recovered" placeholder **at its original path**. To restore an image, save the real
-file over the placeholder with exactly the same name (the owners' WordPress backup, hosting
-account, phone/camera, or the Calx Facebook page are the likely sources - names like
-`2xxxxxxxx_9xxxxxxxx_..._n.jpg` were downloaded from Facebook).
+165 images used by the site were never captured. The elements that showed them are
+currently taken off the site; IMAGE_AUDIT.md lists exactly what was removed from each page.
 
-| File (under `docs/`) | Used on |
+**To restore an image:** save the real photo as `archive/images/<path below>` (exact name), then
+run `python3 tools/build.py`. Its gallery photo, image, case study or section comes back exactly
+where it was. Likely sources: the owners' WordPress backup, the hosting account, phones/cameras,
+or the Calx Facebook page (names like `2xxxxxxxx_9xxxxxxxx_..._n.jpg` came from Facebook; see
+FACEBOOK_PHOTOS.md).
+
+| Path (save under `archive/images/`) | Used on |
 |---|---|
 | `wp-content/uploads/2022/03/219714195_879506349585781_5112153350158216520_n.jpg` | /gallery |
 | `wp-content/uploads/2022/03/220247572_879506302919119_1059925602144721854_n-1.jpg` | /gallery |

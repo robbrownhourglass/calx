@@ -1,6 +1,6 @@
 """Build the static GitHub Pages site in docs/ from the Wayback Machine capture in archive/.
 
-  python3 tools/build.py            (needs Pillow for the placeholder images: pip install pillow)
+  python3 tools/build.py
 
 What it does
   * every archived WordPress page -> docs/<slug>/index.html
@@ -8,11 +8,16 @@ What it does
   * WordPress-only bits removed (REST/xmlrpc/feeds/emoji/dead Universal Analytics tag)
   * responsive srcset variants collapsed to the single full-size file
   * CSS/JS: archived copies, gaps filled from the identical public plugin releases in archive/vendor
-  * images: recovered files from archive/images; anything not recovered gets a clearly-labelled
-    placeholder *at the original path*, so a real photo can simply be dropped over it later
+  * images: recovered files from archive/images. Anything that was never recovered is taken off the
+    page (tools/prune_images.py): missing gallery photos, image widgets, slideshow frames, and any
+    case study or section left with no images. IMAGE_AUDIT.md records every removal. To bring one
+    back, save the photo at archive/images/<its original path> and run this script again.
   * docs/assets/calx-static.{js,css}: small replacements for Elementor Pro scripts that were not archived
 """
 import base64, json, os, re, shutil, sys, urllib.parse
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import prune_images
 
 PROJECT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ARCH = os.path.join(PROJECT, 'archive')
@@ -29,6 +34,14 @@ ABS = re.compile(r'(?:https?:)?(\\?/\\?/)(?:www\.)?calxrestoration\.com'
 
 images = json.load(open(os.path.join(ARCH, 'images.json')))
 CANON, RECOVERED = images['canonical'], images['images']
+
+
+def recovered(path):
+    """An image counts as recovered if the fetch found it or a file has since been saved for it."""
+    return bool(RECOVERED.get(path)) or os.path.isfile(os.path.join(ARCH, 'images', path.lstrip('/')))
+
+
+MISSING = {p.lstrip('/') for p in RECOVERED if not recovered(p)}
 
 
 def slug_of(page_file):
@@ -125,6 +138,8 @@ def build_page(page_file):
     html = rewrite_action_hash(html, prefix)
     html = rewrite_urls(html, prefix)
     html = swap_logo(html)
+    html, recs = prune_images.prune_page(html, slug, MISSING)
+    removals.extend(recs)
 
     # drop stylesheet links to per-page Elementor CSS that was never archived
     def keep_link(m):
@@ -179,50 +194,25 @@ def copy_assets():
     copy_tree(STATIC, os.path.join(OUT, 'assets'))
 
 
-def placeholder(path, size):
-    from PIL import Image, ImageDraw, ImageFont
-    w, h = size
-    img = Image.new('RGB', (w, h), (226, 222, 214))
-    d = ImageDraw.Draw(img)
-    d.rectangle([4, 4, w - 5, h - 5], outline=(170, 160, 145), width=3)
-    try:
-        font = ImageFont.truetype('/System/Library/Fonts/Supplemental/Arial.ttf', max(14, w // 32))
-        small = ImageFont.truetype('/System/Library/Fonts/Supplemental/Arial.ttf', max(10, w // 55))
-    except Exception:
-        font = small = ImageFont.load_default()
-    name = os.path.basename(path)
-    lines = [('Image not recovered', font), (name if len(name) < 60 else name[:57] + '...', small)]
-    y = h // 2 - 30
-    for text, f in lines:
-        tw = d.textlength(text, font=f)
-        d.text(((w - tw) / 2, y), text, fill=(110, 100, 88), font=f)
-        y += f.size + 14 if hasattr(f, 'size') else 24
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    fmt = 'PNG' if path.lower().endswith('.png') else 'JPEG'
-    img.save(path, fmt, quality=70)
-
-
 def copy_images():
-    # best guess at each missing image's shape: the largest size variant that was referenced
-    shape = {}
-    for ref, canon in CANON.items():
-        m = re.search(r'-(\d+)x(\d+)\.[a-zA-Z]+$', ref)
-        if m:
-            w, h = int(m.group(1)), int(m.group(2))
-            if w * h > shape.get(canon, (0, 0))[0] * shape.get(canon, (0, 0))[1]:
-                shape[canon] = (w, h)
-    missing = []
-    for path, src in RECOVERED.items():
-        dest = os.path.join(OUT, path.lstrip('/'))
-        if src:
+    for path in RECOVERED:
+        if recovered(path):
+            dest = os.path.join(OUT, path.lstrip('/'))
             os.makedirs(os.path.dirname(dest), exist_ok=True)
             shutil.copy2(os.path.join(ARCH, 'images', path.lstrip('/')), dest)
-            continue
-        w, h = shape.get(path, (800, 600))
-        scale = 800 / max(w, h)
-        placeholder(dest, (max(200, int(w * scale)), max(150, int(h * scale))))
-        missing.append(path)
-    return missing
+    return sorted('/' + p for p in MISSING)
+
+
+def prune_css():
+    for root, _, files in os.walk(OUT):
+        for f in files:
+            if f.endswith('.css'):
+                path = os.path.join(root, f)
+                text = open(path, encoding='utf-8', errors='replace').read()
+                new, recs = prune_images.prune_css(text, os.path.relpath(path, OUT), MISSING)
+                if recs:
+                    open(path, 'w', encoding='utf-8').write(new)
+                    removals.extend(recs)
 
 
 def write_report(missing, slugs):
@@ -234,27 +224,80 @@ def write_report(missing, slugs):
             if re.search(re.escape(stem) + r'(-\d+x\d+)?\.', html):
                 used.setdefault(path, []).append('/' + slug_of(f).replace('restoration-detail%EF%BF%BC%EF%BF%BC', 'restoration-detail'))
     lines = ['# Images not recovered from the Wayback Machine', '',
-             f'{len(missing)} images used by the site were never captured. Each one currently shows a grey',
-             '"Image not recovered" placeholder **at its original path**. To restore an image, save the real',
-             'file over the placeholder with exactly the same name (the owners\' WordPress backup, hosting',
-             'account, phone/camera, or the Calx Facebook page are the likely sources - names like',
-             '`2xxxxxxxx_9xxxxxxxx_..._n.jpg` were downloaded from Facebook).', '',
-             '| File (under `docs/`) | Used on |', '|---|---|']
+             f'{len(missing)} images used by the site were never captured. The elements that showed them are',
+             'currently taken off the site; IMAGE_AUDIT.md lists exactly what was removed from each page.', '',
+             '**To restore an image:** save the real photo as `archive/images/<path below>` (exact name), then',
+             'run `python3 tools/build.py`. Its gallery photo, image, case study or section comes back exactly',
+             'where it was. Likely sources: the owners\' WordPress backup, the hosting account, phones/cameras,',
+             'or the Calx Facebook page (names like `2xxxxxxxx_9xxxxxxxx_..._n.jpg` came from Facebook; see',
+             'FACEBOOK_PHOTOS.md).', '',
+             '| Path (save under `archive/images/`) | Used on |', '|---|---|']
     for p in sorted(missing):
         lines.append(f'| `{p.lstrip("/")}` | {", ".join(sorted(set(used.get(p, []))))} |')
-    open(os.path.join(PROJECT, 'MISSING_IMAGES.md'), 'w').write('\n'.join(lines) + '\n')
+    # keep the hand-maintained "## Stand-ins" section (owner photos standing in for originals)
+    report = os.path.join(PROJECT, 'MISSING_IMAGES.md')
+    old = open(report).read() if os.path.exists(report) else ''
+    if '\n## Stand-ins' in old:
+        lines += ['', old[old.index('\n## Stand-ins') + 1:].rstrip()]
+    open(report, 'w').write('\n'.join(lines) + '\n')
+
+
+def write_audit():
+    """IMAGE_AUDIT.md (readable, page by page) and image-audit.json (every field) of all removals."""
+    json.dump(removals, open(os.path.join(PROJECT, 'image-audit.json'), 'w'), indent=1, ensure_ascii=False)
+    pages = {}
+    for r in removals:
+        pages.setdefault(r['page'], []).append(r)
+    counts = {}
+    for r in removals:
+        counts[r['kind']] = counts.get(r['kind'], 0) + 1
+    lines = ['# Image audit: what was taken off the site', '',
+             'Generated by `tools/build.py`. The Wayback capture in `archive/pages/` is never changed, so this',
+             'is a record, not the only copy: every element listed here comes back automatically, in its',
+             'original place, once its photo is saved under `archive/images/` and the build is run again',
+             '(see MISSING_IMAGES.md). `image-audit.json` has the same records with every field.', '',
+             '**How to read it.** *Where* is the nearest heading or caption above the element on the page.',
+             '*Id* is the Elementor element id (`data-id`) in the archived page. Gallery photo positions count',
+             'from 1 in the original gallery order.', '', '## Summary', '', '| Removal | Count |', '|---|---|']
+    for k, v in sorted(counts.items(), key=lambda kv: -kv[1]):
+        lines.append(f'| {k} | {v} |')
+    for page in sorted(pages, key=lambda p: (p.count('/') > 1, p)):
+        lines += ['', f'## {page}', '', '| What | Where | Id | Missing images |', '|---|---|---|---|']
+        for r in pages[page]:
+            what = r['kind']
+            if 'kept' in r:
+                what += f" ({r['kept']} of {r['photos']} kept; removed positions {', '.join(map(str, r.get('removed_positions', [])))})" \
+                    if r.get('removed_positions') else f" ({r['kept']} of {r['photos']} kept)"
+            elif 'photos' in r:
+                what += f" ({r['photos']} photos)"
+            where = r.get('label') or r.get('after') or r.get('rule') or ''
+            if r.get('label') and r.get('after') and r['label'] != r['after']:
+                where = f"{r['label']} (after: {r['after']})"
+            imgs = '<br>'.join(f'`{os.path.basename(i)}`' for i in r.get('images', []))
+            where = where.replace('|', '/').replace('\n', ' ')
+            lines.append(f"| {what} | {where[:160]} | {r.get('data_id') or ''} | {imgs} |")
+    open(os.path.join(PROJECT, 'IMAGE_AUDIT.md'), 'w').write('\n'.join(lines) + '\n')
 
 
 missing_links = set()
+removals = []
 
 if __name__ == '__main__':
+    # docs/CNAME holds the GitHub Pages custom domain: keep it across rebuilds
+    cname_path = os.path.join(OUT, 'CNAME')
+    cname = open(cname_path).read() if os.path.exists(cname_path) else None
     if os.path.exists(OUT):
         shutil.rmtree(OUT)
     os.makedirs(OUT)
+    if cname:
+        open(cname_path, 'w').write(cname)
     copy_assets()
+    prune_css()
     missing = copy_images()
     slugs = [build_page(f) for f in sorted(os.listdir(os.path.join(ARCH, 'pages')))]
     open(os.path.join(OUT, '.nojekyll'), 'w').close()
     write_report(missing, slugs)
-    print(f'{len(slugs)} pages built; {len(RECOVERED) - len(missing)} images recovered, {len(missing)} placeholders')
+    write_audit()
+    print(f'{len(slugs)} pages built; {len(RECOVERED) - len(missing)} images recovered, '
+          f'{len(missing)} missing; {len(removals)} removals recorded in IMAGE_AUDIT.md')
     print('per-page Elementor CSS not archived (links removed):', len(missing_links))

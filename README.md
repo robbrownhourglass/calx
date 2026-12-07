@@ -17,11 +17,13 @@ Elementor Pro and ElementsKit.
 | `tools/build.py` | Regenerates `docs/` from `archive/`. |
 | `tools/static/` | `calx-static.js/.css`: small replacements for Elementor Pro scripts that weren't captured. |
 | `MISSING_IMAGES.md` | Every image that still needs replacing, with the pages it appears on. |
+| `IMAGE_AUDIT.md` + `image-audit.json` | Everything taken off the pages because its image is missing, page by page. |
+| `tools/prune_images.py` | The build step that removes those elements (the archive itself is never changed). |
 
 ## Rebuilding
 
 ```sh
-pip install pillow          # used to draw the placeholder images
+pip install pillow          # only needed for tools/make_logo.py
 python3 tools/build.py      # wipes and regenerates docs/
 cd docs && python3 -m http.server 8000   # preview at http://localhost:8000
 ```
@@ -41,9 +43,11 @@ cd docs && python3 -m http.server 8000   # preview at http://localhost:8000
 * **Inner-page layout CSS:** Elementor generated one CSS file per page, and 24 of these were never
   captured. These pages fall back to Elementor's default styles. Columns and grids still lay out
   correctly, but some spacing, colours and background images set on those pages are lost.
-* **Images:** 146 of 402 recovered, 256 replaced with placeholders. See `MISSING_IMAGES.md`.
-  Placeholders sit at the original file paths, so a real photo saved with the same name drops straight in.
-  The three home-page hero slides and four Gallery-page slides are among the missing images.
+* **Images:** 237 of 402 recovered (some are owner photos standing in for the originals). The other 165
+  are not shown: missing gallery photos and images are taken off the pages, and a case study or section
+  left with no images is removed with them. Sections that still carry real text keep the text.
+  `IMAGE_AUDIT.md` records every removal. To restore one, save the photo at
+  `archive/images/<original path>` (listed in `MISSING_IMAGES.md`) and rebuild: it reappears in place.
 * **Contact form:** there's no server on GitHub Pages. For now the form opens the visitor's email app,
   addressed to calxrestoration@gmail.com. A form service such as Formspree can replace this later.
 * **YouTube videos and the Google map:** embedded from YouTube and Google, so they still work.
