@@ -1,0 +1,47 @@
+/*
+ * calx-static.css
+ * Styles for the stand-ins in calx-static.js, plus approximations of per-page Elementor CSS
+ * that the Wayback Machine did not capture.
+ */
+
+/* ---------- Gallery grid ---------- */
+.calx-gallery {
+  display: grid;
+  grid-template-columns: repeat(var(--calx-cols, 4), minmax(0, 1fr));
+  gap: var(--calx-gap, 10px);
+}
+.calx-gallery .e-gallery-item { position: relative; display: block; }
+.calx-gallery .e-gallery-image {
+  aspect-ratio: var(--calx-ratio, 4 / 3);
+  background-size: cover;
+  background-position: center;
+  background-color: #e2ded6;
+}
+.calx-gallery .elementor-gallery-item__overlay { pointer-events: none; }
+@media (max-width: 1024px) {
+  .calx-gallery { grid-template-columns: repeat(var(--calx-cols-tablet, 2), minmax(0, 1fr)); }
+}
+@media (max-width: 767px) {
+  .calx-gallery { grid-template-columns: repeat(var(--calx-cols-mobile, 1), minmax(0, 1fr)); }
+}
+
+/* ---------- Slides ---------- */
+.calx-slides { position: relative; min-height: 400px; overflow: hidden; }
+.calx-slides .swiper-wrapper { position: relative; height: 100%; min-height: 400px; }
+.calx-slides .swiper-slide {
+  position: absolute; inset: 0; opacity: 0; transition: opacity .6s ease;
+}
+.calx-slides .swiper-slide.calx-active { opacity: 1; }
+.calx-slides .swiper-slide-bg { position: absolute; inset: 0; background-size: cover; background-position: center; }
+.calx-slides .elementor-swiper-button { position: absolute; top: 50%; transform: translateY(-50%); cursor: pointer; z-index: 2; }
+.calx-slides .elementor-swiper-button-prev { left: 10px; }
+.calx-slides .elementor-swiper-button-next { right: 10px; }
+
+/* ---------- Mobile menu ---------- */
+.elementor-menu-toggle { cursor: pointer; }
+
+/* ---------- Contact form note ---------- */
+.calx-form-note { width: 100%; margin-top: 12px; font-size: 14px; }
+
+/* Rebranded Calx Renders logo (transparent PNG): keep the white ground the old JPG logo had */
+img.calx-logo { background: #fff; }

@@ -1,0 +1,15 @@
+# macOS / editor / Python clutter
+.DS_Store
+__pycache__/
+*.pyc
+*.code-workspace
+
+# Debug pages, not part of the site
+docs/_t/
+
+# Vitruvian Lime brand material: reference only, not for this public repo
+vitruvian-brand-pack/
+
+# Plugin PHP source is never used by the static build (tools/build.py copies only assets);
+# it also contains the plugin authors' own example API keys, which GitHub blocks.
+archive/vendor/**/*.php
